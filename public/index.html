@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InstaAutomate — Instagram Video Automation</title>
+  <meta name="description" content="Automate Instagram Reels posting from Google Sheets. Randomize, schedule, and post videos effortlessly." />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📸</text></svg>" />
+</head>
+<body>
+<div id="toast-container"></div>
+
+<div class="app">
+  <!-- ── Header ── -->
+  <header class="header">
+    <div class="logo">
+      <div class="logo-icon">📸</div>
+      <div class="logo-text">
+        <h1>InstaAutomate</h1>
+        <p>Instagram Reels — Automated from Google Sheets</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <div id="status-badge" class="status-badge">
+        <div class="status-dot" id="status-dot"></div>
+        <span id="status-text">Idle</span>
+      </div>
+      <span id="header-clock" class="header-time">--:--:--</span>
+    </div>
+  </header>
+
+  <!-- ── Main Grid ── -->
+  <div class="grid">
+
+    <!-- ═══ LEFT COLUMN ═══ -->
+    <div style="display:flex; flex-direction:column; gap:20px;">
+
+      <!-- Setup Card -->
+      <div class="card" id="setup-card">
+        <div class="card-header">
+          <div class="card-title">
+            <div class="card-icon">⚙️</div>
+            Configuration
+          </div>
+          <button class="btn btn-sm btn-secondary" onclick="toggleSetup()" id="setup-toggle-btn">Hide</button>
+        </div>
+
+        <div id="setup-body">
+          <!-- Tabs -->
+          <div class="tabs">
+            <button class="tab active" onclick="switchTab('sheet-tab', this)" id="tab-sheet">Google Sheet</button>
+            <button class="tab" onclick="switchTab('ig-tab', this)" id="tab-ig">Instagram</button>
+          </div>
+
+          <!-- Sheet Tab -->
+          <div id="sheet-tab">
+            <div class="alert alert-info">
+              💡 Ensure Row 1 has column headers: <strong>Video URL</strong>, <strong>Caption</strong>, <strong>Hashtags</strong>, <strong>Status</strong>
+            </div>
+            <div class="form-group">
+              <label for="sheet-url">Google Sheet URL</label>
+              <input type="text" id="sheet-url" placeholder="https://docs.google.com/spreadsheets/d/..." />
+            </div>
+            <div class="form-group">
+              <label for="sheet-name">Sheet Name (tab)</label>
+              <input type="text" id="sheet-name" placeholder="Sheet1" value="Sheet1" />
+            </div>
+            <div class="btn-group mt-8">
+              <button class="btn btn-primary" onclick="loadSheet()" id="load-btn">
+                <span>🔄</span> Load Videos
+              </button>
+            </div>
+          </div>
+
+          <!-- Instagram Tab -->
+          <div id="ig-tab" style="display:none;">
+            <div class="form-group">
+              <label for="ig-token">Instagram Access Token</label>
+              <input type="password" id="ig-token" placeholder="EAA..." />
+            </div>
+            <div class="form-group">
+              <label for="ig-account-id">Business Account ID</label>
+              <input type="text" id="ig-account-id" placeholder="1234567890..." />
+            </div>
+            <div class="btn-group mt-8">
+              <button class="btn btn-primary" onclick="saveIgSettings()" id="save-ig-btn">
+                <span>💾</span> Save & Verify
+              </button>
+            </div>
+            <div id="ig-verify-result" class="mt-12" style="display:none;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scheduler Card -->
+      <div class="card glow">
+        <div class="card-header">
+          <div class="card-title">
+            <div class="card-icon">⏱️</div>
+            Scheduler
+          </div>
+          <div id="ig-account-tag" class="ig-account-tag" style="display:none;">
+            <span>📷</span> <span id="ig-username"></span>
+          </div>
+        </div>
+
+        <!-- Countdown -->
+        <div class="countdown-wrap">
+          <div class="countdown" id="countdown">--:--:--</div>
+          <div class="countdown-label" id="countdown-label">Configure and start to begin</div>
+        </div>
+
+        <hr class="divider" />
+
+        <!-- Interval -->
+        <label>Posting Interval</label>
+        <div class="interval-chips" id="interval-chips">
+          <div class="interval-chip" data-val="30m"  onclick="selectInterval(this)">30 min</div>
+          <div class="interval-chip" data-val="1h"   onclick="selectInterval(this)">1 hour</div>
+          <div class="interval-chip" data-val="3h"   onclick="selectInterval(this)">3 hours</div>
+          <div class="interval-chip" data-val="6h"   onclick="selectInterval(this)">6 hours</div>
+          <div class="interval-chip active" data-val="12h"  onclick="selectInterval(this)">12 hours</div>
+          <div class="interval-chip" data-val="24h"  onclick="selectInterval(this)">24 hours</div>
+        </div>
+
+        <hr class="divider" />
+
+        <!-- Recycle toggle -->
+        <div class="form-group">
+          <label for="recycle-mode">After Queue Exhausted</label>
+          <select id="recycle-mode" onchange="saveRecycleMode()">
+            <option value="yes">♻️ Recycle &amp; Reshuffle (loop forever)</option>
+            <option value="no">🛑 Stop when all videos are posted</option>
+          </select>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-row">
+          <div class="stat-chip">
+            <div class="stat-value" id="stat-total">0</div>
+            <div class="stat-label">Total</div>
+          </div>
+          <div class="stat-chip">
+            <div class="stat-value" id="stat-pending">0</div>
+            <div class="stat-label">Pending</div>
+          </div>
+          <div class="stat-chip">
+            <div class="stat-value" id="stat-posted">0</div>
+            <div class="stat-label">Posted</div>
+          </div>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-label">
+            <span>Queue progress</span>
+            <span id="progress-pct">0%</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <!-- Control Buttons -->
+        <div class="btn-group">
+          <button class="btn btn-success btn-full" id="start-btn" onclick="startScheduler()">
+            ▶ Start Automation
+          </button>
+          <button class="btn btn-danger" id="stop-btn" onclick="stopScheduler()" disabled>
+            ⏹ Stop
+          </button>
+        </div>
+        <div class="btn-group mt-8">
+          <button class="btn btn-secondary" onclick="postNow()" id="post-now-btn">
+            ⚡ Post Now
+          </button>
+          <button class="btn btn-secondary" onclick="recycle()">
+            ♻️ Recycle Queue
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ RIGHT COLUMN ═══ -->
+    <div style="display:flex; flex-direction:column; gap:20px;">
+
+      <!-- Queue Card -->
+      <div class="card" style="grid-column: 1;">
+        <div class="card-header">
+          <div class="card-title">
+            <div class="card-icon">🎬</div>
+            Video Queue
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-sm btn-secondary" onclick="shuffleQueue()">🔀 Shuffle</button>
+            <button class="btn btn-sm btn-secondary" onclick="refreshQueue()">↺ Refresh</button>
+          </div>
+        </div>
+
+        <div id="queue-container">
+          <div class="empty-state">
+            <div class="empty-icon">📋</div>
+            <div class="empty-text">No videos loaded yet.<br>Paste your Google Sheet URL and click <strong>Load Videos</strong>.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Activity Log Card -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <div class="card-icon">📊</div>
+            Activity Log
+          </div>
+          <button class="btn btn-sm btn-secondary" onclick="refreshLogs()">↺ Refresh</button>
+        </div>
+
+        <div id="log-container">
+          <div class="empty-state">
+            <div class="empty-icon">🕐</div>
+            <div class="empty-text">No posts yet. Logs will appear here once automation runs.</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

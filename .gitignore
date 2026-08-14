@@ -1,0 +1,22 @@
+# Secrets — NEVER share these
+.env
+service-account.json
+*.json.key
+
+# Database (each user gets their own)
+automation.db
+
+# Node
+node_modules/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
