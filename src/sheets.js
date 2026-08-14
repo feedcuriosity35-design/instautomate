@@ -39,18 +39,29 @@ function toDirectDownloadUrl(url) {
 }
 
 /**
- * Create an authenticated Google Sheets API client using a Service Account.
+ * Create an authenticated Google Sheets API client.
+ * Supports two modes:
+ *   1. GOOGLE_SERVICE_ACCOUNT_CREDENTIALS env var — JSON string (for cloud/Railway)
+ *   2. GOOGLE_SERVICE_ACCOUNT_JSON env var / db setting — path to JSON file (for local)
  */
 function getAuthClient() {
+  // Cloud mode: credentials passed as a JSON string in env var
+  const credentialsJson = process.env.GOOGLE_SERVICE_ACCOUNT_CREDENTIALS;
+  if (credentialsJson) {
+    const credentials = JSON.parse(credentialsJson);
+    return new google.auth.GoogleAuth({
+      credentials,
+      scopes: ['https://www.googleapis.com/auth/spreadsheets'],
+    });
+  }
+
+  // Local mode: path to service-account.json file
   const keyPath = db.getSetting('google_sa_path') || process.env.GOOGLE_SERVICE_ACCOUNT_JSON || './service-account.json';
   const resolvedPath = path.resolve(keyPath);
-
-  const auth = new google.auth.GoogleAuth({
+  return new google.auth.GoogleAuth({
     keyFile: resolvedPath,
     scopes: ['https://www.googleapis.com/auth/spreadsheets'],
   });
-
-  return auth;
 }
 
 /**
